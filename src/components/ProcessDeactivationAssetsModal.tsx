@@ -24,13 +24,18 @@ import Select, { SelectChangeEvent } from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import Divider from '@mui/material/Divider';
 
+type FetchError = Error & { status?: number; info?: ApiErrorData };
+
 // --- Fetcher function ---
 const fetcher = (url: string) => fetch(url).then((res) => {
     if (!res.ok) {
-        const error = new Error('An error occurred while fetching the data.');
-        (error as any).status = res.status;
-        return res.json().then(info => { (error as any).info = info; throw error; })
-                         .catch(() => { throw error; });
+        const error: FetchError = new Error('An error occurred while fetching the data.');
+        error.status = res.status;
+        return res.json().then(info => {
+          error.info = info as ApiErrorData;
+          throw error;
+        })
+        .catch(() => { throw error; });
     }
     if (res.status === 204 || res.headers.get('content-length') === '0') return null;
     return res.json();
@@ -54,7 +59,7 @@ type ProcessAssetsResponse = {
 
 type ApiErrorData = {
     message: string;
-    details?: any;
+    details?: unknown;
 };
 
 interface ProcessDeactivationAssetsModalProps {
@@ -95,11 +100,15 @@ export default function ProcessDeactivationAssetsModal({
         setAssetStatuses({});
         setSubmitError(null);
     }
-  }, [assets, open]); // Removed assetStatuses from dependency array
+  }, [assets, open, assetStatuses]); 
 
-  const handleStatusChange = (instanceId: number, event: SelectChangeEvent<AssetStatus>) => {
-    const newStatus = event.target.value as AssetStatus;
-    setAssetStatuses(prev => ({ ...prev, [instanceId]: newStatus }));
+  const handleStatusChange = (
+    instanceId: number,
+    event: SelectChangeEvent<AssetStatus | ''>
+  ) => {
+    const newStatus = event.target.value;
+    if (newStatus === '') return;
+    setAssetStatuses(prev => ({ ...prev, [instanceId]: newStatus as AssetStatus }));
   };
 
   const handleSubmit = async () => {
@@ -155,6 +164,15 @@ export default function ProcessDeactivationAssetsModal({
 
   const handleClose = () => { if (!isSubmitting) onClose(); };
 
+  const handleMarkAllOnStock = () => {
+    if (!assets) return;
+    const newStatuses = { ...assetStatuses };
+    assets.forEach(asset => {
+      newStatuses[asset.instanceId] = AssetStatus.on_stock;
+    });
+    setAssetStatuses(newStatuses);
+  };
+
   // --- Статуси для випадаючого списку ---
   // These should now exist in AssetStatus after prisma generate
   const statusOptions: { value: AssetStatus; label: string }[] = [
@@ -178,7 +196,11 @@ export default function ProcessDeactivationAssetsModal({
 
         {submitError && ( <Alert severity="error" sx={{ mb: 2 }}>{submitError}</Alert> )}
         {isLoadingAssets && ( <Box sx={{ display: 'flex', justifyContent: 'center', my: 3 }}><CircularProgress /></Box> )}
-        {assetsError && !isLoadingAssets && ( <Alert severity="error" sx={{ mb: 2 }}> Не вдалося завантажити список активів. {(assetsError as any).info?.message || assetsError.message} </Alert> )}
+        {assetsError && !isLoadingAssets && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            Не вдалося завантажити список активів. {(assetsError as FetchError).info?.message || assetsError.message}
+          </Alert>
+        )}
 
         {!isLoadingAssets && !assetsError && assets && (
             assets.length === 0 ? (
@@ -188,7 +210,13 @@ export default function ProcessDeactivationAssetsModal({
                   </Typography>
                 </Box>
             ) : (
-                <List dense sx={{mt: 2}}>
+                <>
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1 }}>
+                    <Button size="small" onClick={handleMarkAllOnStock} disabled={isSubmitting}>
+                        Позначити всі як повернуті
+                    </Button>
+                </Box>
+                <List dense sx={{mt: 1}}>
                     {assets.map((asset, index) => (
                         <React.Fragment key={asset.instanceId}>
                             <ListItem sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
@@ -198,7 +226,7 @@ export default function ProcessDeactivationAssetsModal({
                                 />
                                 <FormControl sx={{ minWidth: 200 }} size="small" disabled={isSubmitting}>
                                     <Select
-                                        value={assetStatuses[asset.instanceId] || ''}
+                                        value={assetStatuses[asset.instanceId] ?? ''}
                                         onChange={(e) => handleStatusChange(asset.instanceId, e)}
                                         displayEmpty
                                         inputProps={{ 'aria-label': `Status for ${asset.inventoryNumber}` }}
@@ -215,6 +243,7 @@ export default function ProcessDeactivationAssetsModal({
                         </React.Fragment>
                     ))}
                 </List>
+                </>
             )
         )}
 

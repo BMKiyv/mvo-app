@@ -107,7 +107,7 @@ export default async function handler(
           assignmentHistory: current_employee_id ? {
               create: {
                   employee_id: current_employee_id,
-                  assigned_at: new Date(),
+                  assignment_date: new Date(),
               }
           } : undefined,
         },

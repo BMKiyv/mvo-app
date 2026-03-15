@@ -25,10 +25,15 @@ import Snackbar from '@mui/material/Snackbar'; // For notifications
 // MUI Icons
 import AddShoppingCartIcon from '@mui/icons-material/AddShoppingCart';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import KeyboardReturnIcon from '@mui/icons-material/KeyboardReturn';
 import Link from 'next/link'; // Use NextLink for navigation
+import IconButton from '@mui/material/IconButton';
+import Tooltip from '@mui/material/Tooltip';
 
 // Import the Issue Asset Modal component
 import IssueAssetModal from '../../components/IssueAssetModal'; // Adjust path if necessary
+import ReturnAssetModal from '../../components/ReturnAssetModal';
+
 
 // --- Fetcher function ---
 const fetcher = async (url: string) => {
@@ -73,8 +78,11 @@ export default function EmployeeDetailPage() {
   const { id } = router.query;
   const employeeId = typeof id === 'string' ? parseInt(id, 10) : null;
 
-  // --- State for Issue Asset Modal ---
+  // --- State for Issue/Return Modals ---
   const [isIssueModalOpen, setIsIssueModalOpen] = React.useState(false);
+  const [isReturnModalOpen, setIsReturnModalOpen] = React.useState(false);
+  const [selectedReturnAsset, setSelectedReturnAsset] = React.useState<AssignedAssetData | null>(null);
+
   // --- State for Snackbar Notifications (using updated type) ---
   const [snackbar, setSnackbar] = React.useState<SnackbarState>(null);
 
@@ -95,29 +103,50 @@ export default function EmployeeDetailPage() {
 
   // --- Handlers ---
   const handleOpenIssueModal = () => {
-      if (employee && employee.is_active) { // Open only if employee data loaded and active
+      if (employee && employee.is_active) {
           setIsIssueModalOpen(true);
       } else if (employee && !employee.is_active) {
-          // Show warning if employee is inactive
-          setSnackbar({ open: true, message: 'Неможливо видати актив неактивному співробітнику.', severity: 'warning' }); // Use 'warning'
+          setSnackbar({ open: true, message: 'Неможливо видати актив неактивному співробітнику.', severity: 'warning' });
       } else {
-           // Handle case where employee data might not be loaded yet
            setSnackbar({ open: true, message: 'Дані співробітника ще завантажуються.', severity: 'info' });
       }
   };
 
-  const handleCloseIssueModal = () => {
-    setIsIssueModalOpen(false);
+  const handleCloseIssueModal = () => setIsIssueModalOpen(false);
+
+  const handleOpenReturnModal = (asset: AssignedAssetData) => {
+    setSelectedReturnAsset(asset);
+    setIsReturnModalOpen(true);
   };
 
-  // Handler for successful asset assignment
+  const handleCloseReturnModal = () => {
+    setSelectedReturnAsset(null);
+    setIsReturnModalOpen(false);
+  };
+
+  const handleConfirmReturn = async (notes: string) => {
+    if (!selectedReturnAsset) return;
+
+    try {
+      const res = await fetch('/api/asset-instances/return', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ instanceId: selectedReturnAsset.instanceId, notes }),
+      });
+
+      if (!res.ok) throw new Error('Failed to return asset');
+
+      setSnackbar({ open: true, message: `Актив "${selectedReturnAsset.assetTypeName}" успішно повернено на склад!`, severity: 'success' });
+      mutate(assignedAssetsUrl);
+    } catch (err) {
+      console.error(err);
+      setSnackbar({ open: true, message: 'Помилка при поверненні активу.', severity: 'error' });
+    }
+  };
+
   const handleIssueSuccess = (assignedAsset: AssignedInstanceData) => {
       setSnackbar({ open: true, message: `Актив "${assignedAsset.assetTypeName || assignedAsset.inventoryNumber}" успішно видано!`, severity: 'success' });
-      // Revalidate the assigned assets list to show the newly added item
-      if (assignedAssetsUrl) {
-          mutate(assignedAssetsUrl);
-      }
-      // Modal is closed by the IssueAssetModal component itself
+      if (assignedAssetsUrl) mutate(assignedAssetsUrl);
   };
 
    // --- Snackbar Close Handler ---
@@ -166,9 +195,7 @@ export default function EmployeeDetailPage() {
         <Button component={Link} href="/employees" startIcon={<ArrowBackIcon />} sx={{ mb: 2 }}>
              До списку співробітників
          </Button>
-      {/* --- Employee Info Section --- */}
       <Paper elevation={3} sx={{ p: 3, mb: 3 }}>
-         {/* Employee details rendering */}
          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
             <Typography variant="h4" component="h1" gutterBottom>
             {employee.full_name}
@@ -191,12 +218,10 @@ export default function EmployeeDetailPage() {
 
       <Divider sx={{ my: 3 }} />
 
-      {/* --- Assigned Assets Section --- */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
         <Typography variant="h5" component="h2">
           Виданий Інвентар
         </Typography>
-        {/* Show button only if employee is active */}
         {employee.is_active && (
             <Button
                 variant="contained"
@@ -208,7 +233,6 @@ export default function EmployeeDetailPage() {
         )}
       </Box>
 
-      {/* Asset Loading/Error */}
        {isLoadingAssets && !assets && <CircularProgress size={24} sx={{ display: 'block', mx: 'auto' }} />}
        {assetsError && (
             <Alert severity="error" sx={{ mb: 2 }}>
@@ -216,7 +240,6 @@ export default function EmployeeDetailPage() {
             </Alert>
        )}
 
-      {/* Asset Table/Message */}
       {!isLoadingAssets && assets && (
         assets.length === 0 ? (
           <Typography sx={{ textAlign: 'center', mt: 3, color: 'text.secondary' }}>
@@ -224,20 +247,30 @@ export default function EmployeeDetailPage() {
           </Typography>
         ) : (
           <TableContainer component={Paper} elevation={2}>
-            <Table sx={{ minWidth: 650 }} aria-label="assigned assets table">
+            <Table sx={{ minWidth: 650 }}>
               <TableHead sx={{ backgroundColor: 'action.hover' }}>
                 <TableRow>
                   <TableCell>Назва Активу</TableCell>
                   <TableCell>Інвентарний Номер</TableCell>
-                  {/* <TableCell>Дата Видачі</TableCell> */}
+                  <TableCell align="right">Дії</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {assets.map((asset) => (
-                  <TableRow key={asset.instanceId} sx={{ '&:last-child td, &:last-child th': { border: 0 } }}>
+                  <TableRow key={asset.instanceId}>
                     <TableCell component="th" scope="row">{asset.assetTypeName}</TableCell>
                     <TableCell>{asset.inventoryNumber}</TableCell>
-                    {/* <TableCell>{asset.assignmentDate ? new Date(asset.assignmentDate).toLocaleDateString('uk-UA') : 'N/A'}</TableCell> */}
+                    <TableCell align="right">
+                      <Tooltip title="Повернути на склад">
+                        <IconButton 
+                          color="primary" 
+                          onClick={() => handleOpenReturnModal(asset)}
+                          size="small"
+                        >
+                          <KeyboardReturnIcon />
+                        </IconButton>
+                      </Tooltip>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -246,26 +279,31 @@ export default function EmployeeDetailPage() {
         )
       )}
 
-       {/* --- Issue Asset Modal --- */}
-       {/* Render the modal and control its visibility with state */}
        <IssueAssetModal
             open={isIssueModalOpen}
             onClose={handleCloseIssueModal}
-            employeeId={employeeId} // Pass the current employee's ID
-            employeeName={employee?.full_name || ''} // Pass the name for the title
-            onSubmitSuccess={handleIssueSuccess} // Pass the success handler
+            employeeId={employeeId}
+            employeeName={employee?.full_name || ''}
+            onSubmitSuccess={handleIssueSuccess}
        />
 
-        {/* --- Snackbar for Notifications --- */}
+       {selectedReturnAsset && (
+         <ReturnAssetModal
+            open={isReturnModalOpen}
+            onClose={handleCloseReturnModal}
+            assetName={selectedReturnAsset.assetTypeName}
+            inventoryNumber={selectedReturnAsset.inventoryNumber}
+            onConfirm={handleConfirmReturn}
+         />
+       )}
+
        {snackbar && (
            <Snackbar open={snackbar.open} autoHideDuration={6000} onClose={handleCloseSnackbar} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
-             {/* Ensure Alert component can handle the severity passed */}
              <Alert onClose={handleCloseSnackbar} severity={snackbar.severity} sx={{ width: '100%' }}>
                {snackbar.message}
              </Alert>
            </Snackbar>
        )}
-
     </Box>
   );
 }
