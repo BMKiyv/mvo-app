@@ -123,11 +123,11 @@ export default async function handler(
 
 
         // --- 2. Fetch Recent Activities ---
-        let combinedActivities: RecentActivity[] = [];
+        let combinedActivities: (RecentActivity & { activityType: string })[] = [];
 
-        // Fetch recent assignments/returns from AssetAssignmentHistory
+        // 2.1 Fetch recent assignments/returns
         const recentHistory = await prisma.assetAssignmentHistory.findMany({
-            take: limitNum * 2,
+            take: limitNum,
             orderBy: [ { assignment_date: 'desc' } ],
             include: {
                 employee: { select: { full_name: true } },
@@ -137,7 +137,6 @@ export default async function handler(
             },
         });
 
-        // Process history into activities
         recentHistory.forEach((hist) => {
             combinedActivities.push({
                 activityType: 'assigned',
@@ -161,52 +160,49 @@ export default async function handler(
             }
         });
 
-        // *** CORRECTED PART: Fetch recent write-offs from WriteOffLog ***
-        // CORRECTION 2: Use camelCase for field name in orderBy
+        // 2.2 Fetch recent arrivals (newly created instances)
+        const recentArrivals = await prisma.assetInstance.findMany({
+            take: limitNum,
+            orderBy: { created_at: 'desc' },
+            include: { assetType: { select: { name: true } } }
+        });
+
+        recentArrivals.forEach((item) => {
+            combinedActivities.push({
+                activityType: 'arrival', // New activity type
+                date: item.created_at,
+                employeeFullName: null,
+                assetTypeName: item.assetType?.name ?? 'N/A',
+                inventoryNumber: item.inventoryNumber,
+                assetInstanceId: item.id,
+                keySource: `arrival-${item.id}`
+            });
+        });
+
+        // 2.3 Fetch recent write-offs
         const recentWriteOffLogs = await prisma.writeOffLog.findMany({
             take: limitNum,
-            orderBy: { writeOffDate: 'desc' }, // Use camelCase: writeOffDate
+            orderBy: { writeOffDate: 'desc' },
             include: {
-                // Assuming the relation in WriteOffLog model is named 'assetInstance'
                 assetInstance: {
-                    select: {
-                        id: true,
-                        inventoryNumber: true,
-                        assetType: {
-                            select: {
-                                name: true
-                            }
-                        }
-                    }
+                    select: { id: true, inventoryNumber: true, assetType: { select: { name: true } } }
                 }
-                // Include other relations if needed (e.g., responsibleEmployee)
             }
         });
 
-        // Process WriteOffLog entries into activities
         recentWriteOffLogs.forEach((log) => {
-             // CORRECTION 3, 5, 6: Use optional chaining for potentially missing relation data
-             // CORRECTION 4: Use camelCase for date field
-             // CORRECTION 7: Use camelCase for assetInstanceId field
             combinedActivities.push({
                 activityType: 'written_off',
-                date: log.writeOffDate, // Use camelCase: writeOffDate
-                employeeFullName: null, // Keep null as before
-                // Use optional chaining in case assetInstance relation data is missing
+                date: log.writeOffDate,
+                employeeFullName: null,
                 assetTypeName: log.assetInstance?.assetType?.name ?? 'N/A',
                 inventoryNumber: log.assetInstance?.inventoryNumber ?? 'N/A',
-                // Use camelCase: assetInstanceId. Ensure it's correctly typed (number | null)
                 assetInstanceId: log.assetInstanceId,
                 keySource: `writeofflog-${log.id}`
             });
-            // The explicit 'if (log.assetInstance)' check is removed; optional chaining handles it.
-            // Log if crucial data is missing after fetch, potentially indicating schema/data issue
-            if (!log.assetInstanceId || !log.assetInstance) {
-                 console.warn(`WriteOffLog entry ${log.id} might be missing assetInstanceId or related assetInstance data.`);
-            }
         });
 
-        // Sort *all* combined activities by date and take the final limit
+        // Sort all combined activities by date
         const sortedActivitiesFinal = combinedActivities
             .sort((a, b) => b.date.getTime() - a.date.getTime())
             .slice(0, limitNum);

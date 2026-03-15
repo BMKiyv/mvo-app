@@ -25,11 +25,12 @@ import NextLink from 'next/link'; // Use Next.js Link for navigation
 
 // MUI Icons
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
-import HistoryIcon from '@mui/icons-material/History'; // For recent activity title
-import AssignmentIndIcon from '@mui/icons-material/AssignmentInd'; // Assigned
-import KeyboardReturnIcon from '@mui/icons-material/KeyboardReturn'; // Returned
-import DeleteForeverIcon from '@mui/icons-material/DeleteForever'; // Written Off
-import InventoryIcon from '@mui/icons-material/Inventory'; // For low stock title
+import HistoryIcon from '@mui/icons-material/History';
+import AssignmentIndIcon from '@mui/icons-material/AssignmentInd';
+import KeyboardReturnIcon from '@mui/icons-material/KeyboardReturn';
+import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
+import InventoryIcon from '@mui/icons-material/Inventory';
+import AddIcon from '@mui/icons-material/AddCircleOutline';
 
 // --- Fetcher function ---
 const fetcher = (url: string) => fetch(url).then((res) => {
@@ -54,7 +55,7 @@ type LowStockItem = {
 
 // Type RecentActivity with the correct field name 'activityType'
 type RecentActivity = {
-  activityType: 'assigned' | 'returned' | 'written_off'; // Correct field name
+  activityType: 'assigned' | 'returned' | 'written_off' | 'arrival'; // Correct field name
   date: string; // API returns date as string
   employeeFullName: string | null;
   assetTypeName: string | null;
@@ -83,11 +84,12 @@ const formatDate = (dateString: string): string => {
 };
 
 // Helper to get icon based on activity type
-const getActivityIcon = (type: RecentActivity['activityType']) => { // Parameter name is 'type'
-    switch (type) { // Use the parameter 'type' here
+const getActivityIcon = (type: RecentActivity['activityType']) => {
+    switch (type) {
         case 'assigned': return <AssignmentIndIcon color="primary" fontSize="small"/>;
         case 'returned': return <KeyboardReturnIcon color="success" fontSize="small"/>;
         case 'written_off': return <DeleteForeverIcon color="error" fontSize="small"/>;
+        case 'arrival': return <AddIcon color="info" fontSize="small"/>;
         default: return <HistoryIcon fontSize="small"/>;
     }
 };
@@ -96,7 +98,6 @@ const getActivityIcon = (type: RecentActivity['activityType']) => { // Parameter
 const getActivityDescription = (activity: RecentActivity): React.ReactNode => {
     const assetInfo = (
         <Tooltip title={`ID Екземпляра: ${activity.assetInstanceId}`}>
-            {/* TODO: Create page /inventory/instance/[id] */}
              <NextLink href={`/inventory/instance/${activity.assetInstanceId}`} passHref legacyBehavior>
                  <Link component="span" sx={{ fontWeight: 500 }} underline="hover" color="inherit">
                     {activity.assetTypeName || 'Невідомий тип'} ({activity.inventoryNumber || 'N/A'})
@@ -104,25 +105,15 @@ const getActivityDescription = (activity: RecentActivity): React.ReactNode => {
              </NextLink>
         </Tooltip>
     );
-     // TODO: Need employee ID from API to make this a link
-     const employeeInfo = activity.employeeFullName ? (
-         <span style={{ fontWeight: 'bold' }}>{activity.employeeFullName}</span>
-        // <NextLink href={`/employees/${/* employee ID needed here */ ''}`} passHref legacyBehavior>
-        //     <Link component="span" sx={{ fontWeight: 'bold' }} underline="hover" color="inherit">
-        //         {activity.employeeFullName}
-        //     </Link>
-        // </NextLink>
-     ) : 'N/A';
 
-    // Use activity.activityType in the switch statement
     switch (activity.activityType) {
-        case 'assigned': return <>Видано {assetInfo} співробітнику {employeeInfo}</>;
-        case 'returned': return <>Повернено {assetInfo} від {employeeInfo}</>;
+        case 'assigned': return <>Видано {assetInfo} співробітнику <b>{activity.employeeFullName}</b></>;
+        case 'returned': return <>Повернено {assetInfo} від <b>{activity.employeeFullName}</b></>;
         case 'written_off': return <>Списано {assetInfo}</>;
+        case 'arrival': return <>Надходження {assetInfo} на склад</>;
         default:
-             // Log the unexpected type value
-             console.warn("Unknown activity type received in getActivityDescription:", `"${activity.activityType}"`, activity);
-             return 'Невідома дія'; // Default text
+             console.warn("Unknown activity type received:", activity.activityType);
+             return 'Невідома дія';
     }
 };
 
