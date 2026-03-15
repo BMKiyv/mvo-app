@@ -33,6 +33,7 @@ type CreateEmployeeDto = {
   position?: string | null;
   contact_info?: string | null;
   commission_role?: CommissionRole; // Необов'язкове поле
+  is_responsible?: boolean; // Додано
 };
 
 type ApiErrorData = { message: string; details?: any };
@@ -73,7 +74,7 @@ export default async function handler(
       console.log("POST Request Body:", req.body);
       try {
           // Отримуємо commission_role з тіла запиту
-          const { full_name, position, contact_info, commission_role } = req.body as CreateEmployeeDto;
+          const { full_name, position, contact_info, commission_role, is_responsible } = req.body as CreateEmployeeDto;
 
           // --- Валідація ---
           if (!full_name || typeof full_name !== 'string' || !full_name.trim()) {
@@ -88,32 +89,32 @@ export default async function handler(
           }
 
           console.log("Attempting to create employee in DB...");
-          const newEmployee = await prisma.employee.create({
-              data: {
-                  full_name: full_name.trim(),
-                  position: position || null,
-                  contact_info: contact_info || null,
-                  is_active: true,
-                  is_responsible: false,
-                  // Встановлюємо роль або значення за замовчуванням (none)
-                  commission_role: commission_role || CommissionRole.none, // <--- Додано поле
-              },
-              // Select включає нове поле
-              select: {
-                  id: true,
-                  full_name: true,
-                  position: true,
-                  contact_info: true,
-                  is_active: true,
-                  is_responsible: true,
-                  commission_role: true, // <--- Додано
+          
+          const newEmployee = await prisma.$transaction(async (tx) => {
+              // Якщо ми призначаємо нову МВО, знімаємо цей статус у всіх інших
+              if (is_responsible) {
+                  await tx.employee.updateMany({
+                      where: { is_responsible: true },
+                      data: { is_responsible: false },
+                  });
               }
+
+              return await tx.employee.create({
+                  data: {
+                      full_name: full_name.trim(),
+                      position: position || null,
+                      contact_info: contact_info || null,
+                      is_active: true,
+                      is_responsible: is_responsible ?? false,
+                      commission_role: commission_role || CommissionRole.none,
+                  },
+              });
           });
           console.log("Employee created successfully in DB:", newEmployee);
 
           if (!res) { console.error("POST Success: Response object undefined before sending!"); return; }
           // Повертаємо масив з одним елементом
-          res.status(201).json([newEmployee]);
+          res.status(201).json([newEmployee as unknown as EmployeeSelectedData]);
 
       } catch (error) {
            console.error('POST Error: Failed to create employee:', error);

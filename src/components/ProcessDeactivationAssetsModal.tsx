@@ -105,6 +105,13 @@ export default function ProcessDeactivationAssetsModal({
   const handleSubmit = async () => {
     if (!employeeId || !assets) return;
 
+    // Якщо активів немає, ми просто завершуємо процес успішно
+    if (assets.length === 0) {
+      onProcessingComplete(true, 0);
+      onClose();
+      return;
+    }
+
     const allStatusesSet = assets.every(asset => assetStatuses[asset.instanceId] !== undefined);
     if (!allStatusesSet) {
         setSubmitError("Будь ласка, виберіть кінцевий статус для всіх активів.");
@@ -163,7 +170,10 @@ export default function ProcessDeactivationAssetsModal({
       <DialogTitle>Обробка Активів при Звільненні: {employeeName}</DialogTitle>
       <DialogContent dividers>
         <Typography variant="body2" gutterBottom>
-            Будь ласка, вкажіть кінцевий статус для кожного активу, що був виданий цьому співробітнику.
+            {assets && assets.length > 0 
+              ? "Будь ласка, вкажіть кінцевий статус для кожного активу, що був виданий цьому співробітнику."
+              : "За цим співробітником не закріплено жодних активів. Натисніть 'Підтвердити', щоб продовжити деактивацію."
+            }
         </Typography>
 
         {submitError && ( <Alert severity="error" sx={{ mb: 2 }}>{submitError}</Alert> )}
@@ -172,9 +182,11 @@ export default function ProcessDeactivationAssetsModal({
 
         {!isLoadingAssets && !assetsError && assets && (
             assets.length === 0 ? (
-                <Typography sx={{ textAlign: 'center', my: 3, color: 'text.secondary' }}>
-                    За цим співробітником не закріплено жодних активів.
-                </Typography>
+                <Box sx={{ py: 4, textAlign: 'center' }}>
+                  <Typography variant="h6" color="text.secondary">
+                      Активів не знайдено
+                  </Typography>
+                </Box>
             ) : (
                 <List dense sx={{mt: 2}}>
                     {assets.map((asset, index) => (
@@ -209,8 +221,8 @@ export default function ProcessDeactivationAssetsModal({
       </DialogContent>
       <DialogActions sx={{ padding: '16px 24px' }}>
         <Button onClick={handleClose} disabled={isSubmitting} color="inherit"> Скасувати </Button>
-        <Button onClick={handleSubmit} variant="contained" disabled={isSubmitting || isLoadingAssets || !assets || assets.length === 0}>
-          {isSubmitting ? <CircularProgress size={24} color="inherit" /> : 'Підтвердити Обробку'}
+        <Button onClick={handleSubmit} variant="contained" disabled={isSubmitting || isLoadingAssets || !assets}>
+          {isSubmitting ? <CircularProgress size={24} color="inherit" /> : 'Підтвердити'}
         </Button>
       </DialogActions>
     </Dialog>

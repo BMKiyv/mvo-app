@@ -50,7 +50,7 @@ type EmployeeEditFormShape = {
     commission_role: CommissionRole; // Форма очікує enum
     is_head_of_enterprise: boolean;
     is_chief_accountant: boolean;
-    // is_responsible: boolean; // Додайте, якщо потрібно редагувати
+    is_responsible: boolean; // Додано
 };
 
 // --- Тип пропсів компонента ---
@@ -76,7 +76,7 @@ const validationSchema = yup.object({
     commission_role: yup.mixed<CommissionRole>().oneOf(Object.values(CommissionRole), 'Некоректна роль в комісії').required("Роль в комісії є обов'язковою"),
     is_head_of_enterprise: yup.boolean().required(),
     is_chief_accountant: yup.boolean().required(),
-    // is_responsible: yup.boolean().required(),
+    is_responsible: yup.boolean().required(),
 });
 
 // ФУНКЦІЯ-МАППЕР для перетворення рядка з API в CommissionRole
@@ -133,7 +133,7 @@ export default function EditEmployeeModal({
                 commission_role: mapStringToCommissionRole(employee.commission_role), // Використовуємо функцію-маппер
                 is_head_of_enterprise: employee.is_head_of_enterprise || false,
                 is_chief_accountant: employee.is_chief_accountant || false,
-                // is_responsible: employee.is_responsible || false, // Якщо потрібно
+                is_responsible: employee.is_responsible || false,
             });
             setSubmitError(null);
         } else if (!open) {
@@ -144,7 +144,7 @@ export default function EditEmployeeModal({
                 commission_role: CommissionRole.none, // Значення за замовчуванням для нової/закритої форми
                 is_head_of_enterprise: false,
                 is_chief_accountant: false,
-                // is_responsible: false, // Якщо потрібно
+                is_responsible: false,
             });
             setSubmitError(null);
         }
@@ -163,7 +163,7 @@ export default function EditEmployeeModal({
             commission_role: data.commission_role, // Тут вже буде коректний enum тип
             is_head_of_enterprise: data.is_head_of_enterprise,
             is_chief_accountant: data.is_chief_accountant,
-            // is_responsible: data.is_responsible, // Якщо потрібно
+            is_responsible: data.is_responsible,
         };
         console.log("Submitting Employee Update Data:", payload);
 
@@ -314,19 +314,17 @@ export default function EditEmployeeModal({
                                     />
                                 )}
                             />
-                            {/* Відповідальна особа (розкоментуйте, якщо потрібно редагувати) */}
-                            {/*
+                            {/* Відповідальна особа */}
                             <Controller
                                 name="is_responsible"
                                 control={control}
                                 render={({ field }) => (
                                     <FormControlLabel
                                         control={<Checkbox {...field} checked={field.value} disabled={isSubmitting} />}
-                                        label="Матеріально-відповідальна особа"
+                                        label="Матеріально-відповідальна особа (МВО)"
                                     />
                                 )}
                             />
-                            */}
                         </FormGroup>
                     </Box>
                 </DialogContent>

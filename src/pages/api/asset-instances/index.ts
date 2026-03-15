@@ -15,6 +15,7 @@ type CreateInstanceDto = {
   purchase_date: string; // Приймаємо дату як рядок (ISO формат)
   quantity?: number; // Необов'язкове, за замовчуванням буде 1
   notes?: string | null;
+  current_employee_id?: number | null; // Додано
 };
 
 // Тип для успішної відповіді POST (повертаємо створений об'єкт)
@@ -51,6 +52,7 @@ export default async function handler(
         purchase_date,
         quantity,
         notes,
+        current_employee_id, // Додано
       } = req.body as CreateInstanceDto;
 
       // --- Валідація вхідних даних ---
@@ -99,8 +101,15 @@ export default async function handler(
           purchase_date: purchaseDateObj, // Зберігаємо як Date
           quantity: quantityToSave,
           notes: notes || null,
-          status: AssetStatus.on_stock, // Нові екземпляри завжди на складі
-          // current_employee_id залишається null за замовчуванням
+          status: current_employee_id ? AssetStatus.issued : AssetStatus.on_stock,
+          current_employee_id: current_employee_id || null,
+          // Якщо актив видається одразу, створюємо запис в історії
+          assignmentHistory: current_employee_id ? {
+              create: {
+                  employee_id: current_employee_id,
+                  assigned_at: new Date(),
+              }
+          } : undefined,
         },
          include: { // Включаємо назву типу для відповіді
              assetType: { select: { name: true } }

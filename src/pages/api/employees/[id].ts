@@ -58,7 +58,7 @@ type UpdateEmployeeDto = {
     commission_role?: CommissionRole;
     is_head_of_enterprise?: boolean;
     is_chief_accountant?: boolean;
-    // is_responsible?: boolean; // Можливо, теж треба редагувати?
+    is_responsible?: boolean; // Додано
 };
 
 
@@ -114,8 +114,8 @@ export default async function handler(
             contact_info,
             commission_role,
             is_head_of_enterprise,
-            is_chief_accountant
-            // is_responsible // Якщо потрібно редагувати
+            is_chief_accountant,
+            is_responsible // Додано
         } = req.body as UpdateEmployeeDto;
 
         // Використовуємо Prisma.EmployeeUpdateInput для коректної типізації
@@ -157,14 +157,14 @@ export default async function handler(
              }
              updateData.is_chief_accountant = is_chief_accountant;
         }
-        // Обробка прапорця відповідальної особи (якщо потрібно)
-        // if (is_responsible !== undefined) {
-        //     if (typeof is_responsible !== 'boolean') {
-        //          if (!res) return console.error("Response object undefined before sending PUT validation error!");
-        //          return res.status(400).json({ message: 'Значення для "Відповідальна особа" має бути true або false.' });
-        //     }
-        //     updateData.is_responsible = is_responsible;
-        // }
+        // Обробка прапорця відповідальної особи
+        if (is_responsible !== undefined) {
+            if (typeof is_responsible !== 'boolean') {
+                 if (!res) return console.error("Response object undefined before sending PUT validation error!");
+                 return res.status(400).json({ message: 'Значення для "Відповідальна особа" має бути true або false.' });
+            }
+            updateData.is_responsible = is_responsible;
+        }
 
 
         // Перевіряємо, чи є що оновлювати
@@ -173,16 +173,28 @@ export default async function handler(
             return res.status(400).json({ message: 'Не надано полів для оновлення.' });
         }
 
-        // Оновлюємо запис
-        const updatedEmployee = await prisma.employee.update({
-          where: { id: employeeId },
-          data: updateData,
-          // Оновлюємо select, щоб повернути всі поля
-          select: {
-              id: true, full_name: true, position: true, contact_info: true,
-              is_active: true, is_responsible: true,
-              commission_role: true, is_head_of_enterprise: true, is_chief_accountant: true
-            },
+        // Оновлюємо запис за допомогою транзакції для забезпечення унікальності МВО
+        const updatedEmployee = await prisma.$transaction(async (tx) => {
+            // Якщо ми призначаємо цю людину МВО, знімаємо статус у всіх інших
+            if (is_responsible === true) {
+                await tx.employee.updateMany({
+                    where: { 
+                        is_responsible: true,
+                        id: { not: employeeId } 
+                    },
+                    data: { is_responsible: false },
+                });
+            }
+
+            return await tx.employee.update({
+                where: { id: employeeId },
+                data: updateData,
+                select: {
+                    id: true, full_name: true, position: true, contact_info: true,
+                    is_active: true, is_responsible: true,
+                    commission_role: true, is_head_of_enterprise: true, is_chief_accountant: true
+                },
+            });
         });
 
         if (!res) return console.error("Response object undefined before sending PUT success response!");

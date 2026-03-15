@@ -37,7 +37,7 @@ type EmployeeAddFormShape = {
   commission_role: CommissionRole;
   is_head_of_enterprise: boolean;
   is_chief_accountant: boolean;
-  // is_responsible: boolean;
+  is_responsible: boolean;
 };
 
 // --- Тип даних, що повертає API ---
@@ -76,7 +76,7 @@ const validationSchema = yup.object({
   commission_role: yup.mixed<CommissionRole>().oneOf(Object.values(CommissionRole), 'Некоректна роль в комісії').required("Роль в комісії є обов'язковою"),
   is_head_of_enterprise: yup.boolean().required(),
   is_chief_accountant: yup.boolean().required(),
-  // is_responsible: yup.boolean().required(),
+  is_responsible: yup.boolean().required(),
 });
 
 // --- Компонент Модального Вікна Додавання ---
@@ -103,7 +103,7 @@ export default function AddEmployeeModal({
       commission_role: CommissionRole.none,
       is_head_of_enterprise: false,
       is_chief_accountant: false,
-      // is_responsible: false,
+      is_responsible: false,
     },
   });
 
@@ -113,7 +113,8 @@ export default function AddEmployeeModal({
       reset({
           full_name: '', position: null, contact_info: null,
           commission_role: CommissionRole.none,
-          is_head_of_enterprise: false, is_chief_accountant: false
+          is_head_of_enterprise: false, is_chief_accountant: false,
+          is_responsible: false,
       });
       setSubmitError(null);
     } else {
@@ -133,7 +134,7 @@ export default function AddEmployeeModal({
         commission_role: data.commission_role,
         is_head_of_enterprise: data.is_head_of_enterprise,
         is_chief_accountant: data.is_chief_accountant,
-        // is_responsible: data.is_responsible,
+        is_responsible: data.is_responsible,
     };
     console.log("Submitting Employee Data:", payload);
 
@@ -229,19 +230,17 @@ export default function AddEmployeeModal({
                             />
                         )}
                     />
-                     {/* Відповідальна особа (якщо потрібно) */}
-                     {/*
+                     {/* Відповідальна особа */}
                      <Controller
                         name="is_responsible"
                         control={control}
                         render={({ field }) => (
                             <FormControlLabel
                                 control={<Checkbox {...field} checked={field.value} disabled={isSubmitting} />}
-                                label="Матеріально-відповідальна особа"
+                                label="Матеріально-відповідальна особа (МВО)"
                             />
                         )}
                     />
-                    */}
                 </FormGroup>
           </Box>
 

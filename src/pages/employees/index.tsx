@@ -58,6 +58,7 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Snackbar from '@mui/material/Snackbar';
+import Chip from '@mui/material/Chip';
 
 
 // --- Fetcher function ---
@@ -254,7 +255,20 @@ export default function EmployeesPage() {
                             ) : (
                                 employees.filter(emp => emp && emp.id).map((employee) => (
                                     <TableRow key={employee.id} hover>
-                                        <TableCell component="th" scope="row">{employee.full_name}</TableCell>
+                                        <TableCell component="th" scope="row">
+                                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                                {employee.full_name}
+                                                {employee.is_responsible && (
+                                                    <Chip 
+                                                        label="МВО" 
+                                                        size="small" 
+                                                        color="primary" 
+                                                        variant="outlined" 
+                                                        sx={{ height: 20, fontSize: '0.7rem', fontWeight: 'bold' }}
+                                                    />
+                                                )}
+                                            </Box>
+                                        </TableCell>
                                         <TableCell>{employee.position ?? 'N/A'}</TableCell>
                                         <TableCell>{employee.contact_info ?? 'N/A'}</TableCell>
                                         <TableCell align="right">
